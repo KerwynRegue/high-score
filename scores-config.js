@@ -1,4 +1,2 @@
-// Paste your Google Sheet's web app URL here, replacing null (see SETUP.md).
-// It looks like: "https://script.google.com/macros/s/AKfy...xyz/exec"
-
-window.SCORES_URL = null;
+// Google Sheet web app that stores the leaderboard (see SETUP.md).
+window.SCORES_URL = "https://script.google.com/macros/s/AKfycbzkxqbsyHlkN8vv07kcZYOvT5KLBGt0LIheXh7eGs618hUGuS1v9ZPECPUL2z9ZutdR/exec";
