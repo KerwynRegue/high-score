@@ -1,10 +1,10 @@
 # High Score
 
-Chain Reaction glow disc golf scorekeeper with 24 modifier cards and a live **2-round event leaderboard**.
+Chain Reaction glow disc golf scorekeeper with 24 modifier cards and a **2-round event leaderboard**.
 
 - No accounts: anyone who opens the website can score and see the leaderboard.
-- The leaderboard combines Round 1 + Round 2, matched by player name.
-- The organizer has a private admin link for removing wrong entries.
+- Scores are saved to a Google Sheet. The leaderboard combines Round 1 + Round 2, matched by player name.
+- The organizer fixes or removes scores directly in the sheet.
 - Works offline on the course; scores post when signal returns.
 
-Hosted on GitHub Pages with a free Firebase (Firestore) database. **Setup: see [SETUP.md](SETUP.md).**
+Hosted on GitHub Pages. **Setup: see [SETUP.md](SETUP.md).**
