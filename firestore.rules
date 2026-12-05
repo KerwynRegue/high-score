@@ -2,10 +2,11 @@ rules_version = '2';
 
 // High Score: security rules for the shared event leaderboard.
 //
-// Nobody signs in. The page signs each phone in anonymously behind the scenes.
-// Your event link (#admin-…, #keeper-… or #viewer-…) holds a secret code. The page saves
-// that code in roles/{phone id}, and these rules check it against config/secrets
-// on every request. "Make new link" in the admin panel changes a code, so the old link stops working at once.
+// Anyone who opens the website can read the leaderboard and post scores. No one signs in:
+// the page signs each phone in anonymously behind the scenes.
+// Only the organizer's admin link (#admin-…) can remove leaderboard entries or replace that link.
+// The admin code lives in config/secrets; a phone that opens the admin link saves the code in
+// roles/{phone id}, and these rules check it against config/secrets on every admin request.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -18,19 +19,14 @@ service cloud.firestore {
       return /databases/$(database)/documents/config/secrets;
     }
 
-    // The caller's role, if the code they saved still matches. Errors (no role doc) deny.
-    function role() {
-      let r = get(/databases/$(database)/documents/roles/$(request.auth.uid)).data;
-      let s = get(secretsPath()).data;
-      return r.secret == s[r.role] ? r.role : 'none';
+    function isAdmin() {
+      return get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.secret
+        == get(secretsPath()).data.admin;
     }
 
     function validSecrets(d) {
-      return d.keys().hasOnly(['admin', 'keeper', 'viewer'])
-        && d.keys().hasAll(['admin', 'keeper', 'viewer'])
-        && d.admin is string && d.admin.size() >= 24 && d.admin.size() <= 64
-        && d.keeper is string && d.keeper.size() >= 24 && d.keeper.size() <= 64
-        && d.viewer is string && d.viewer.size() >= 24 && d.viewer.size() <= 64;
+      return d.keys().hasOnly(['admin'])
+        && d.admin is string && d.admin.size() >= 24 && d.admin.size() <= 64;
     }
 
     function validScore(d) {
@@ -47,30 +43,29 @@ service cloud.firestore {
         && d.updatedAt is string;
     }
 
-    // Event link codes. Created once from the page's #setup screen; after that only the admin can read or change them.
+    // The admin link's code. Created once from the page's #setup screen.
     match /config/secrets {
-      allow read: if signedIn() && role() == 'admin';
+      allow read: if signedIn() && isAdmin();
       allow create: if signedIn() && validSecrets(request.resource.data);
-      allow update: if signedIn() && role() == 'admin' && validSecrets(request.resource.data);
+      allow update: if signedIn() && isAdmin() && validSecrets(request.resource.data);
       allow delete: if false;
     }
 
-    // One document per phone: which link it opened. Only accepted if the code is current.
+    // Saved by a phone that opens the admin link. Only accepted if the code is current.
     match /roles/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
       allow create, update: if signedIn() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['role', 'secret'])
-        && request.resource.data.role in ['admin', 'keeper', 'viewer']
-        && request.resource.data.secret == get(secretsPath()).data[request.resource.data.role];
+        && request.resource.data.role == 'admin'
+        && request.resource.data.secret == get(secretsPath()).data.admin;
       allow delete: if false;
     }
 
-    // One document per player per round.
+    // One document per player per round. Anyone using the site can post; only the admin removes.
     match /scores/{id} {
-      allow read: if signedIn() && role() in ['admin', 'keeper', 'viewer'];
-      allow create, update: if signedIn() && role() in ['admin', 'keeper']
-        && validScore(request.resource.data);
-      allow delete: if signedIn() && role() == 'admin';
+      allow read: if signedIn();
+      allow create, update: if signedIn() && validScore(request.resource.data);
+      allow delete: if signedIn() && isAdmin();
     }
 
     match /{document=**} {

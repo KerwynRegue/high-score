@@ -1,19 +1,19 @@
-# Setting up High Score for an event
+# Setting up High Score
 
-Takes about 10 minutes, once. Everything here is free (Firebase "Spark" plan + GitHub Pages).
+You do this once (about 10 minutes, all free). After that, players just open the website: no accounts, no sign-in.
 
-## 1. Create the Firebase project
+## 1. Create the Firebase database
 
-1. Go to <https://console.firebase.google.com> and click **Create a project** (any name, e.g. `high-score-event`). Google Analytics is not needed.
+1. Go to <https://console.firebase.google.com> and tap **Create a project** (any name). Google Analytics isn't needed.
 2. **Build → Authentication → Get started → Sign-in method → Anonymous → Enable → Save.**
-   (This is invisible to players. It lets the app tell phones apart without anyone logging in.)
-3. **Build → Firestore Database → Create database** → choose a location near you → start in **production mode**.
-4. In Firestore, open the **Rules** tab, replace everything with the contents of [`firestore.rules`](firestore.rules), and click **Publish**.
-5. **Project settings (gear) → General → Your apps → Web (`</>`)** → register an app (no hosting needed) → copy the `firebaseConfig` values.
+   Players never see this. It just lets the app tell phones apart.
+3. **Build → Firestore Database → Create database** → pick a location near you → **production mode**.
+4. Open the **Rules** tab, replace everything with the contents of [`firestore.rules`](firestore.rules), and tap **Publish**.
+5. **Project settings (gear) → General → Your apps → Web (`</>`)** → register an app → copy the `firebaseConfig` values.
 
 ## 2. Add the config
 
-Open [`firebase-config.js`](firebase-config.js) and replace `null` with your config, e.g.
+Replace `null` in [`firebase-config.js`](firebase-config.js) with your config:
 
 ```js
 window.FIREBASE_CONFIG = {
@@ -26,35 +26,25 @@ window.FIREBASE_CONFIG = {
 };
 ```
 
-These values are safe to commit. The Firestore rules protect the data.
+These values are safe to commit.
 
 ## 3. Turn on GitHub Pages
 
-Repo **Settings → Pages → Build and deployment → Deploy from a branch → `main` / root → Save**.
-After a minute the app is live at `https://kerwynregue.github.io/high-score/`.
+Repo **Settings → Pages → Deploy from a branch → `main` / root → Save**.
+The site goes live at `https://kerwynregue.github.io/high-score/`.
 
-## 4. Create your event links (once)
+## 4. Create your admin link (once)
 
-Open `https://kerwynregue.github.io/high-score/#setup` and tap **Create links**.
-You'll land on your **admin link**. **Bookmark it and keep it private.**
-Your **Data** tab now shows all three links with Copy buttons:
-
-| Link | Who gets it | Can do |
-|---|---|---|
-| Admin | You only | Everything, plus show and replace links, remove leaderboard entries |
-| Scorekeeper | One phone per card | Set up a card, enter scores (posts to the leaderboard) |
-| Viewer | Players, spectators | Live leaderboard and card library |
-
-**Make new link** next to the scorekeeper or viewer link replaces it; the old one stops working right away.
-`#setup` only works once. Afterwards it says links already exist.
+Open `https://kerwynregue.github.io/high-score/#setup` and tap **Create admin link**.
+You'll land on your admin link. **Bookmark it and keep it private.**
 
 ## Running the event
 
-- Each card's scorekeeper opens the scorekeeper link, picks **Round 1** or **Round 2**, and enters names.
-- **Players must use the same name in both rounds.** Capitals and extra spaces don't matter. The app suggests names already on the leaderboard and warns about Round 2 names with no Round 1 score.
-- Every saved hole posts to the leaderboard. With no signal, scores wait on the phone and post once it's back. Reload the page when signal returns if they don't.
-- Remove a wrong entry (e.g. a typo'd name) from the admin link's **Data** tab.
+- **Share the website address with everyone.** Anyone who opens it can set up a card, enter scores, and see the live leaderboard.
+- Each card picks **Round 1** or **Round 2** at setup. **Players must use the same name in both rounds.** Capitals and extra spaces don't matter. The app suggests names already on the leaderboard and warns about Round 2 names with no Round 1 score.
+- Without signal, scores wait on the phone and post when it's back (reload if they don't).
+- **Admin tools** (your admin link → **Data** tab): copy the website link, remove wrong leaderboard entries, or replace your admin link.
 
 ## Starting a new event
 
-In Firestore, delete the documents in `scores` (or the whole collection). Links keep working. To also replace links, delete `config/secrets` and the `roles` collection, then run `#setup` again.
+In Firestore, delete the documents in `scores`. Your admin link keeps working.
