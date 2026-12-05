@@ -1,0 +1,80 @@
+rules_version = '2';
+
+// High Score: security rules for the shared event leaderboard.
+//
+// Nobody signs in. The page signs each phone in anonymously behind the scenes.
+// Your event link (#admin-…, #keeper-… or #viewer-…) holds a secret code. The page saves
+// that code in roles/{phone id}, and these rules check it against config/secrets
+// on every request. "Make new link" in the admin panel changes a code, so the old link stops working at once.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function secretsPath() {
+      return /databases/$(database)/documents/config/secrets;
+    }
+
+    // The caller's role, if the code they saved still matches. Errors (no role doc) deny.
+    function role() {
+      let r = get(/databases/$(database)/documents/roles/$(request.auth.uid)).data;
+      let s = get(secretsPath()).data;
+      return r.secret == s[r.role] ? r.role : 'none';
+    }
+
+    function validSecrets(d) {
+      return d.keys().hasOnly(['admin', 'keeper', 'viewer'])
+        && d.keys().hasAll(['admin', 'keeper', 'viewer'])
+        && d.admin is string && d.admin.size() >= 24 && d.admin.size() <= 64
+        && d.keeper is string && d.keeper.size() >= 24 && d.keeper.size() <= 64
+        && d.viewer is string && d.viewer.size() >= 24 && d.viewer.size() <= 64;
+    }
+
+    function validScore(d) {
+      return d.keys().hasOnly(['name', 'key', 'division', 'round', 'event', 'holes',
+                               'total', 'played', 'holeCount', 'updatedAt'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 50
+        && d.key is string && d.key.size() > 0 && d.key.size() <= 50
+        && d.division in ['General', 'Advanced']
+        && d.round in [1, 2]
+        && d.event is string && d.event.size() <= 80
+        && d.holes is list && d.holes.size() <= 36
+        && d.total is number
+        && d.played is int && d.holeCount is int
+        && d.updatedAt is string;
+    }
+
+    // Event link codes. Created once from the page's #setup screen; after that only the admin can read or change them.
+    match /config/secrets {
+      allow read: if signedIn() && role() == 'admin';
+      allow create: if signedIn() && validSecrets(request.resource.data);
+      allow update: if signedIn() && role() == 'admin' && validSecrets(request.resource.data);
+      allow delete: if false;
+    }
+
+    // One document per phone: which link it opened. Only accepted if the code is current.
+    match /roles/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['role', 'secret'])
+        && request.resource.data.role in ['admin', 'keeper', 'viewer']
+        && request.resource.data.secret == get(secretsPath()).data[request.resource.data.role];
+      allow delete: if false;
+    }
+
+    // One document per player per round.
+    match /scores/{id} {
+      allow read: if signedIn() && role() in ['admin', 'keeper', 'viewer'];
+      allow create, update: if signedIn() && role() in ['admin', 'keeper']
+        && validScore(request.resource.data);
+      allow delete: if signedIn() && role() == 'admin';
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
